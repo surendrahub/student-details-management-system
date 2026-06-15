@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Manage Students</title>
+    <style>
+        :root{--bg:#f7f8fb;--card:#fff;--accent:#667eea;--danger:#e74c3c;--muted:#6b7280}
+        body{font-family:Inter,Arial,Helvetica,sans-serif;background:var(--bg);margin:0;padding:22px}
+        .wrap{max-width:1000px;margin:18px auto}
+        .card{background:var(--card);padding:20px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,.06)}
+        h1{margin:0 0 12px}
+        form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+        input,button,select{padding:10px;border-radius:8px;border:1px solid #e6e9ef}
+        .full{grid-column:1/-1}
+        .actions{display:flex;gap:8px;align-items:center}
+        .btn{background:var(--accent);color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer}
+        .btn.danger{background:var(--danger)}
+        #studentsList{margin-top:12px}
+        .student-row{display:flex;align-items:center;justify-content:space-between;padding:12px;border-radius:8px;background:#fbfcff;border:1px solid #f0f2f7;margin-bottom:8px}
+        .meta{color:var(--muted);font-size:13px}
+        .empty{color:var(--muted)}
+        nav{margin-top:10px}
+        a.link{color:var(--accent);text-decoration:none}
+        @media(max-width:640px){form{grid-template-columns:1fr}.actions{flex-direction:column;align-items:stretch}}
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h1>📖 Student Management</h1>
+            <nav><a class="link" href="/">← Back Home</a></nav>
+        </div>
+
+        <div class="card">
+            <form id="studentForm" onsubmit="event.preventDefault(); addStudent();">
+                <input id="name" placeholder="Full name" required>
+                <input id="age" type="number" placeholder="Age" min="1" required>
+                <input id="course" placeholder="Course" required>
+                <input id="grade" type="number" placeholder="Grade (%)" min="0" max="100" step="0.1" required>
+                <input id="email" type="email" placeholder="Email" class="full" required>
+                <div class="actions full">
+                    <button class="btn" type="submit">Add Student</button>
+                    <button type="button" id="refreshBtn" class="btn" style="background:#475569">Refresh</button>
+                    <div style="margin-left:auto;color:var(--muted)" id="countLabel">Total: 0</div>
+                </div>
+            </form>
+
+            <h3>All Students</h3>
+            <div id="studentsList"><p class="empty">Loading…</p></div>
+        </div>
+    </div>
+
+    <script>
+        async function loadStudents(){
+            const res = await fetch('/api/students');
+            const data = await res.json();
+            const container = document.getElementById('studentsList');
+            const countLabel = document.getElementById('countLabel');
+            countLabel.textContent = 'Total: ' + (data.students.length);
+            if(!data.students.length){ container.innerHTML = '<p class="empty">No students yet.</p>'; return; }
+            container.innerHTML = data.students.map(s=>`
+                <div class="student-row">
+                    <div>
+                        <div style="font-weight:600">${escapeHtml(s.name)}</div>
+                        <div class="meta">Age: ${s.age} • ${escapeHtml(s.course)} • Grade: ${s.grade}% • ${escapeHtml(s.email)}</div>
+                    </div>
+                    <div>
+                        <button class="btn danger" onclick="deleteStudent(${s.id})">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(str){ return String(str)
+            .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;"); }
+
+        async function addStudent(){
+            const student={
+                name:document.getElementById('name').value.trim(),
+                age:parseInt(document.getElementById('age').value),
+                course:document.getElementById('course').value.trim(),
+                grade:parseFloat(document.getElementById('grade').value),
+                email:document.getElementById('email').value.trim()
+            };
+            try{
+                const res = await fetch('/api/students',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(student)});
+                if(!res.ok) throw new Error('Failed to add');
+                document.getElementById('studentForm').reset();
+                loadStudents();
+            }catch(e){ alert('Error adding student'); }
+        }
+
+        async function deleteStudent(id){
+            if(!confirm('Delete this student?')) return;
+            await fetch(`/api/students/${id}`,{method:'DELETE'});
+            loadStudents();
+        }
+
+        document.getElementById('refreshBtn').addEventListener('click', loadStudents);
+        loadStudents();
+    </script>
+</body>
+</html>
